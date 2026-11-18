@@ -1,26 +1,278 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  html {
+    scroll-behavior: smooth;
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  body {
+    background-color: #000000;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    /* Prevent horizontal overflow on mobile */
+    overflow-x: hidden;
+    max-width: 100vw;
+  }
+
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #111111;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #333333;
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #555555;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button {
+    cursor: pointer;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Utility: hide scrollbar visually but allow scroll */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* =========================================================
+   RESPONSIVE VISIBILITY UTILITIES (used by Navbar)
+   ========================================================= */
+
+/* Desktop-only: hidden on mobile, shown on >=768px */
+.desktop-only-flex {
+  display: none !important;
+}
+.desktop-only-block {
+  display: none !important;
+}
+@media (min-width: 768px) {
+  .desktop-only-flex {
+    display: flex !important;
+  }
+  .desktop-only-block {
+    display: block !important;
+  }
+}
+
+/* Mobile-only: shown on mobile, hidden on >=768px */
+.mobile-only-flex {
+  display: flex !important;
+}
+@media (min-width: 768px) {
+  .mobile-only-flex {
+    display: none !important;
+  }
+}
+
+/* Mobile bottom navigation bar: shown on mobile, hidden on >=768px */
+.mobile-bottom-nav {
+  display: flex !important;
+}
+@media (min-width: 768px) {
+  .mobile-bottom-nav {
+    display: none !important;
+  }
+}
+
+/* Spinner animation for loading states */
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
+/* Spoiler reveal */
+.spoiler-hidden {
+  filter: blur(4px);
+  user-select: none;
+  cursor: pointer;
+  transition: filter 0.2s ease;
+}
+
+.spoiler-hidden.revealed {
+  filter: none;
+  user-select: text;
+}
+
+/* Line clamp utilities */
+.line-clamp-1 { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.line-clamp-2 { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.line-clamp-3 { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+
+/* Responsive container helper */
+.container-page {
+  width: 100%;
+  max-width: 1200px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+@media (min-width: 640px) {
+  .container-page {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .container-page {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+
+/* Responsive grid for comic cards: 6 columns on desktop, 4 on tablet, 2 on mobile */
+.comic-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 481px) {
+  .comic-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .comic-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+/* Editor picks grid */
+.editor-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .editor-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (min-width: 1024px) {
+  .editor-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (min-width: 1400px) {
+  .editor-grid { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* Spinner keyframe (used by admin guard) */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* KangBaca Brand Logo */
+.kangbaca-logo-img {
+  width: auto;
+  height: 32px;
+  max-height: 48px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.7));
+}
+
+/* =========================================================
+   STRICT RESPONSIVE TYPOGRAPHY (Capped at 12px, 10px, 8px)
+   ========================================================= */
+@media (max-width: 768px) {
+  /* Max 12px: Headings, page titles, section titles, modal titles, card titles */
+  h1, h2, h3, h4, h5, h6,
+  .page-heading,
+  .section-heading,
+  .detail-title,
+  .modal-title,
+  .empty-title,
+  .carousel-title,
+  .comic-card-title,
+  .chapter-heading {
+    font-size: 12px !important;
+    line-height: 1.35 !important;
+  }
+
+  /* 10px: Body copy, paragraphs, buttons, nav links, inputs, selects, textareas, metadata */
+  p,
+  input,
+  select,
+  textarea,
+  button,
+  a,
+  .page-sub,
+  .empty-sub,
+  .carousel-synopsis,
+  .comic-card-meta,
+  .comic-card-btn,
+  .nav-link,
+  .filter-pill,
+  .btn-action,
+  .text-meta {
+    font-size: 10px !important;
+    line-height: 1.4 !important;
+  }
+
+  /* 8px: Badges, tags, chips, status pills, timestamps, micro counters */
+  small,
+  .badge,
+  .tag,
+  .chip,
+  .micro-text,
+  .comic-card-badge,
+  .comic-card-rating,
+  .rating-badge,
+  .status-badge,
+  .date-badge,
+  .count-badge {
+    font-size: 8px !important;
+    line-height: 1.2 !important;
+  }
+
+  /* Responsive layout padding & bottom bar space */
+  .container-page {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+    padding-bottom: 80px !important;
+  }
+
+  /* Logo scaling on mobile: compact, sleek & proportional */
+  .kangbaca-logo-img {
+    height: 26px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .container-page {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+    padding-bottom: 80px !important;
+  }
+  .kangbaca-logo-img {
+    height: 24px !important;
+  }
 }

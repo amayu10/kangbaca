@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+# runtime image uploads
+/public/uploads/
+
 # production
 /build
 
