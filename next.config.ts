@@ -2,15 +2,19 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   images: {
+    // Whitelist hanya hostname yang benar-benar dipakai.
+    // Tambahkan domain spesifik jika perlu, hindari hostname: "**"
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "**",
+        hostname: "images.unsplash.com",
       },
       {
-        protocol: "http",
-        hostname: "**",
+        protocol: "https",
+        hostname: "**.unsplash.com",
       },
+      // Tambahkan hostname CDN gambar komik Anda di sini, contoh:
+      // { protocol: "https", hostname: "cdn.kangbaca.com" },
     ],
   },
 };

@@ -28,7 +28,6 @@ export default function ReaderEngine({ comic, chapter, allChapters }: ReaderEngi
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showChapterPicker, setShowChapterPicker] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [scrollPct, setScrollPct] = useState(0);
 
   const bookmarked = isBookmarked(comic.id);
   const pages = useMemo(() => chapter.pages ?? [], [chapter.pages]);
@@ -114,12 +113,16 @@ export default function ReaderEngine({ comic, chapter, allChapters }: ReaderEngi
 
   // Scroll tracking
   useEffect(() => {
+    document.documentElement.classList.add('reader-route');
+    return () => document.documentElement.classList.remove('reader-route');
+  }, []);
+
+  useEffect(() => {
     const onScroll = () => {
       const y = window.scrollY;
       const docH = document.documentElement.scrollHeight - window.innerHeight;
       const pct = docH > 0 ? (y / docH) * 100 : 0;
       progressRef.current = { y, pct };
-      setScrollPct(pct);
       if (!throttle.current) {
         throttle.current = setTimeout(() => {
           saveProgressRef.current(
@@ -221,11 +224,6 @@ export default function ReaderEngine({ comic, chapter, allChapters }: ReaderEngi
           <List size={12} />Ch. {chapter.chapter_number}
         </button>
         <button onClick={() => setShowSettings(true)} style={controlBtn()}><Settings size={15} /></button>
-      </div>
-
-      {/* Progress bar */}
-      <div style={{ position: 'fixed', top: 52, left: 0, right: 0, height: 2, background: '#111', zIndex: 49 }}>
-        <div style={{ height: '100%', background: '#fff', width: `${scrollPct}%`, transition: 'width 0.1s' }} />
       </div>
 
       {/* Page content */}

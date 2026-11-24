@@ -6,6 +6,7 @@ import { Comic, Chapter } from '@/types/comic';
 import { useStore } from '@/lib/data/StoreContext';
 import { Star, Bookmark, BookOpen, ArrowUpDown, Search, Eye, User, Paintbrush } from 'lucide-react';
 import { formatNumber, formatShortDate } from '@/lib/utils/format';
+import CommentSection from '@/components/comments/CommentSection';
 
 interface ComicDetailViewProps { comic: Comic; chapters: Chapter[]; }
 
@@ -31,10 +32,14 @@ export default function ComicDetailView({ comic, chapters }: ComicDetailViewProp
   return (
     <div style={{ background: '#000', minHeight: '100vh' }}>
 
-      {/* Blurred banner header */}
-      <div style={{ position: 'relative', height: 280, overflow: 'hidden' }}>
-        <img src={comic.banner_url || comic.cover_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(20px)', transform: 'scale(1.15)', opacity: 0.2 }} />
-        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, rgba(0,0,0,0.3), #000)' }} />
+      {/* Header background: same image as the cover */}
+      <div className="detail-banner" style={{ position: 'relative', height: 280, overflow: 'hidden' }}>
+        <img
+          src={comic.cover_url}
+          alt=""
+          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 30%', opacity: 0.9 }}
+        />
+        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0.55) 55%, #000 100%)' }} />
       </div>
 
       {/* Main content */}
@@ -43,10 +48,12 @@ export default function ComicDetailView({ comic, chapters }: ComicDetailViewProp
 
           {/* Left: Poster */}
           <div className="detail-poster" style={{ width: 200 }}>
-            <img src={comic.cover_url} alt={comic.title} style={{ width: '100%', aspectRatio: '3/4.2', objectFit: 'cover', borderRadius: 10, border: '2px solid #222', boxShadow: '0 20px 60px rgba(0,0,0,0.9)' }} />
+            <div className="detail-poster-img">
+              <img src={comic.cover_url} alt={comic.title} style={{ width: '100%', aspectRatio: '3/4.2', objectFit: 'cover', borderRadius: 10, border: '2px solid #222', boxShadow: '0 20px 60px rgba(0,0,0,0.9)' }} />
+            </div>
 
             {/* Quick meta */}
-            <div style={{ marginTop: 16, background: '#0d0d0d', border: '1px solid #1a1a1a', borderRadius: 10, overflow: 'hidden' }}>
+            <div className="detail-meta-card" style={{ marginTop: 16, background: '#0d0d0d', border: '1px solid #1a1a1a', borderRadius: 10, overflow: 'hidden' }}>
               {[{ icon: <User size={12} color="#888" />, label: 'Penulis', val: comic.author },
                 { icon: <Paintbrush size={12} color="#888" />, label: 'Ilustrator', val: comic.artist },
                 { icon: <Eye size={12} color="#888" />, label: 'Views', val: formatNumber(comic.views_count) },
@@ -67,8 +74,8 @@ export default function ComicDetailView({ comic, chapters }: ComicDetailViewProp
           <div className="detail-info" style={{ display: 'flex', flexDirection: 'column', gap: 20, paddingTop: 80 }}>
 
             {/* Badges + Title */}
-            <div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+            <div className="detail-head">
+              <div className="detail-badges" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
                 <span className="detail-badge badge" style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', background: badge.bg, color: '#141005', padding: '3px 8px', borderRadius: 4 }}>{badge.label}</span>
                 <button onClick={() => setShowRating(true)}
                   className="detail-badge rating-badge"
@@ -81,7 +88,7 @@ export default function ComicDetailView({ comic, chapters }: ComicDetailViewProp
               <h1 className="detail-title page-heading" style={{ fontSize: 26, fontWeight: 900, color: '#fff', margin: '0 0 12px', letterSpacing: '-0.5px', lineHeight: 1.2 }}>{comic.title}</h1>
 
               {/* Genres */}
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 20 }}>
+              <div className="detail-genres-wrap" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 20 }}>
                 {comic.genres?.map(g => (
                   <Link key={g.id} href={`/comics?genre=${g.slug}`}
                     className="detail-genre tag"
@@ -95,7 +102,7 @@ export default function ComicDetailView({ comic, chapters }: ComicDetailViewProp
               </div>
 
               {/* CTA Buttons */}
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <div className="detail-ctas" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 {progress ? (
                   <Link href={`/comics/${comic.slug}/chapter-${progress.chapter?.chapter_number || 1}`}
                     className="detail-cta"
@@ -119,7 +126,7 @@ export default function ComicDetailView({ comic, chapters }: ComicDetailViewProp
             </div>
 
             {/* Synopsis */}
-            <div style={{ background: '#0d0d0d', border: '1px solid #1a1a1a', borderRadius: 10, padding: 18 }}>
+            <div className="detail-synopsis" style={{ background: '#0d0d0d', border: '1px solid #1a1a1a', borderRadius: 10, padding: 18 }}>
               <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#555', marginBottom: 10 }}>Sinopsis</div>
               <p className="detail-synopsis-text" style={{ fontSize: 13, color: '#888', lineHeight: 1.7, margin: 0, overflow: expanded ? 'visible' : 'hidden', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: expanded ? 999 : 3 }}>
                 {comic.synopsis}
@@ -132,7 +139,7 @@ export default function ComicDetailView({ comic, chapters }: ComicDetailViewProp
             </div>
 
             {/* Chapter List */}
-            <div style={{ background: '#0d0d0d', border: '1px solid #1a1a1a', borderRadius: 10, overflow: 'hidden' }}>
+            <div className="detail-chapters" style={{ background: '#0d0d0d', border: '1px solid #1a1a1a', borderRadius: 10, overflow: 'hidden' }}>
               <div style={{ padding: '14px 18px', borderBottom: '1px solid #1a1a1a', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                 <div>
                   <div style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>Daftar Chapter <span style={{ color: '#555', fontWeight: 500 }}>({chapters.length})</span></div>
@@ -173,6 +180,11 @@ export default function ComicDetailView({ comic, chapters }: ComicDetailViewProp
                 })}
               </div>
             </div>
+
+            {/* Comments */}
+            <div className="detail-comments" style={{ order: 6 }}>
+              <CommentSection comicId={comic.id} chapterId="" />
+            </div>
           </div>
         </div>
       </div>
@@ -200,22 +212,47 @@ export default function ComicDetailView({ comic, chapters }: ComicDetailViewProp
 
       <style>{`
         @media (max-width: 768px) {
+          .detail-banner {
+            height: 200px !important;
+          }
           .detail-grid {
             grid-template-columns: 1fr !important;
-            gap: 16px !important;
+            gap: 14px !important;
             margin-top: -60px !important;
           }
-          .detail-poster {
-            width: 120px !important;
+          .detail-poster,
+          .detail-info {
+            display: contents !important;
+          }
+          .detail-poster-img {
+            order: 1;
+            width: 132px !important;
             margin: 0 auto;
           }
-          .detail-info {
-            padding-top: 10px !important;
+          .detail-head {
+            order: 2;
+            padding-top: 0 !important;
+          }
+          .detail-synopsis {
+            order: 3;
+          }
+          .detail-meta-card {
+            order: 4;
+            margin-top: 0 !important;
+          }
+          .detail-chapters {
+            order: 5;
+          }
+          .detail-badges,
+          .detail-genres-wrap,
+          .detail-ctas {
+            justify-content: center !important;
           }
           .detail-title {
-            font-size: 12px !important;
+            font-size: 13px !important;
             line-height: 1.3 !important;
-            margin-bottom: 8px !important;
+            letter-spacing: 0 !important;
+            margin: 0 0 10px !important;
             text-align: center;
           }
           .detail-cta {

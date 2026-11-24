@@ -1,55 +1,62 @@
-'use client';
+/**
+ * Server component wrapper untuk halaman reader chapter.
+ * Menyediakan generateMetadata (SEO) + JSON-LD.
+ */
+import type { Metadata } from 'next';
+import ChapterReaderPage from './ChapterReaderPage';
 
-import React from 'react';
-import { useParams } from 'next/navigation';
-import { useStore } from '@/lib/data/StoreContext';
-import ReaderEngine from '@/components/reader/ReaderEngine';
-import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+interface Props {
+  params: Promise<{ slug: string; chapterSlug: string }>;
+}
 
-export default function ChapterReaderPage() {
-  const params = useParams();
-  const slug = params?.slug as string;
-  const chapterParam = (params?.chapterSlug as string) || '';
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://kangbaca.com';
 
-  const { comics, chapters } = useStore();
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug, chapterSlug } = await params;
+  const chapterNum = chapterSlug.replace('chapter-', '');
 
-  const comic = comics.find((c) => c.slug === slug);
-
-  // Extract chapter number from slug (e.g. 'chapter-1' -> 1, or '1' -> 1)
-  const chapterNumber = parseFloat(chapterParam.replace('chapter-', ''));
-
-  const comicChapters = chapters.filter((ch) => ch.comic_id === comic?.id);
-  const chapter = comicChapters.find((ch) => ch.chapter_number === chapterNumber);
-
-  if (!comic || !chapter) {
-    return (
-      <div style={{ minHeight: '70vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 20, textAlign: 'center', gap: 12 }}>
-        <h2 className="empty-title" style={{ fontSize: 12, fontWeight: 800, color: '#fff', margin: 0 }}>Chapter Tidak Ditemukan</h2>
-        <p className="empty-sub" style={{ fontSize: 10, color: '#666', margin: 0, maxWidth: 340 }}>
-          Chapter {chapterNumber || ''} untuk komik ini belum tersedia atau sudah dipindahkan.
-        </p>
-        <Link
-          href={comic ? `/comics/${comic.slug}` : '/comics'}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '8px 16px',
-            borderRadius: 6,
-            background: '#fff',
-            color: '#000',
-            fontSize: 10,
-            fontWeight: 700,
-            textDecoration: 'none',
-          }}
-        >
-          <ArrowLeft size={13} />
-          <span>Kembali ke Detail Komik</span>
-        </Link>
-      </div>
+  try {
+    const { query } = await import('@/lib/db/mysql');
+    const rows = await query<{ title: string; cover_url: string }[]>(
+      `SELECT title, cover_url FROM comics WHERE slug = ? LIMIT 1`,
+      [slug]
     );
+    const comic = rows[0];
+    if (comic) {
+      const title = `${comic.title} Chapter ${chapterNum}`;
+      return {
+        title,
+        description: `Baca ${comic.title} Chapter ${chapterNum} di KangBaca. Reader nyaman dengan mode webtoon vertikal.`,
+        openGraph: {
+          title,
+          images: comic.cover_url ? [{ url: comic.cover_url, alt: comic.title }] : [],
+          url: `${BASE_URL}/comics/${slug}/${chapterSlug}`,
+        },
+        alternates: {
+          canonical: `${BASE_URL}/comics/${slug}/${chapterSlug}`,
+        },
+        // Halaman reader tidak perlu diindex
+        robots: { index: false, follow: true },
+      };
+    }
+  } catch {
+    // MySQL offline
   }
 
-  return <ReaderEngine comic={comic} chapter={chapter} allChapters={comicChapters} />;
+  const readableTitle = slug
+    .split('-')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+
+  return {
+    title: `${readableTitle} Chapter ${chapterNum} – KangBaca`,
+    robots: { index: false, follow: true },
+    alternates: {
+      canonical: `${BASE_URL}/comics/${slug}/${chapterSlug}`,
+    },
+  };
+}
+
+export default function Page({ params }: Props) {
+  return <ChapterReaderPage params={params} />;
 }

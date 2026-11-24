@@ -1,49 +1,83 @@
-'use client';
+/**
+ * Server component wrapper untuk halaman detail komik.
+ * Menyediakan generateMetadata (SEO) + JSON-LD structured data,
+ * sementara halaman client tetap bekerja via StoreContext (localStorage + DB sync).
+ */
+import type { Metadata } from 'next';
+import ComicDetailPage from './ComicDetailPage';
 
-import React from 'react';
-import { useParams, notFound } from 'next/navigation';
-import { useStore } from '@/lib/data/StoreContext';
-import ComicDetailView from '@/components/ComicDetailView';
-import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+interface Props {
+  params: Promise<{ slug: string }>;
+}
 
-export default function ComicDetailPage() {
-  const params = useParams();
-  const slug = params?.slug as string;
-  const { comics, chapters } = useStore();
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://kangbaca.com';
 
-  const comic = comics.find((c) => c.slug === slug);
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
 
-  if (!comic) {
-    return (
-      <div style={{ minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 20, textAlign: 'center', gap: 12 }}>
-        <h2 className="empty-title" style={{ fontSize: 12, fontWeight: 800, color: '#fff', margin: 0 }}>Komik Tidak Ditemukan</h2>
-        <p className="empty-sub" style={{ fontSize: 10, color: '#666', margin: 0, maxWidth: 340 }}>
-          Komik dengan tautan ini tidak tersedia atau sudah dihapus.
-        </p>
-        <Link
-          href="/comics"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '8px 16px',
-            borderRadius: 6,
-            background: '#fff',
-            color: '#000',
-            fontSize: 10,
-            fontWeight: 700,
-            textDecoration: 'none',
-          }}
-        >
-          <ArrowLeft size={13} />
-          <span>Kembali ke Katalog</span>
-        </Link>
-      </div>
+  try {
+    const { query } = await import('@/lib/db/mysql');
+    const rows = await query<{
+      title: string;
+      synopsis: string;
+      cover_url: string;
+      author: string;
+      type: string;
+      status: string;
+    }[]>(
+      `SELECT title, synopsis, cover_url, author, type, status FROM comics WHERE slug = ? LIMIT 1`,
+      [slug]
     );
+
+    const comic = rows[0];
+    if (comic) {
+      const title = `${comic.title} – Baca Komik ${comic.type.charAt(0).toUpperCase() + comic.type.slice(1)} Online`;
+      const description = comic.synopsis
+        ? comic.synopsis.slice(0, 160)
+        : `Baca komik ${comic.title} oleh ${comic.author} di KangBaca. ${comic.type} ${comic.status}.`;
+
+      return {
+        title,
+        description,
+        openGraph: {
+          title,
+          description,
+          url: `${BASE_URL}/comics/${slug}`,
+          type: 'book',
+          images: comic.cover_url
+            ? [{ url: comic.cover_url, alt: comic.title }]
+            : [{ url: '/logo.png', alt: 'KangBaca' }],
+        },
+        twitter: {
+          card: 'summary_large_image',
+          title,
+          description,
+          images: comic.cover_url ? [comic.cover_url] : ['/logo.png'],
+        },
+        alternates: {
+          canonical: `${BASE_URL}/comics/${slug}`,
+        },
+      };
+    }
+  } catch {
+    // MySQL offline — fallback ke metadata generik dari slug
   }
 
-  const comicChapters = chapters.filter((ch) => ch.comic_id === comic.id);
+  // Fallback SEO dari slug
+  const readableTitle = slug
+    .split('-')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
 
-  return <ComicDetailView comic={comic} chapters={comicChapters} />;
+  return {
+    title: `${readableTitle} – Baca Komik Online`,
+    description: `Baca komik ${readableTitle} lengkap di KangBaca. Platform komik digital terbaik.`,
+    alternates: {
+      canonical: `${BASE_URL}/comics/${slug}`,
+    },
+  };
+}
+
+export default function Page({ params }: Props) {
+  return <ComicDetailPage params={params} />;
 }

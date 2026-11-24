@@ -9,6 +9,8 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "emoji-picker-react": "^5.1.4",
+    "gif-picker-react": "^2.0.0",
     "jszip": "^3.10.2",
     "lucide-react": "^1.72.0",
     "mysql2": "^3.24.6",

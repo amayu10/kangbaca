@@ -39,7 +39,7 @@ interface StoreContextType {
 
   // Comments
   comments: Comment[];
-  addComment: (chapterId: string, comicId: string, content: string, isSpoiler: boolean, parentId?: string | null) => void;
+  addComment: (chapterId: string, comicId: string, content: string, isSpoiler: boolean, parentId?: string | null, imageUrl?: string) => void;
   deleteComment: (id: string) => void;
 
   // Users & Auth
@@ -76,14 +76,12 @@ const STORAGE_KEYS = {
   USER: 'kangbaca_user_v3',
   USERS: 'kangbaca_users_v3',
   SETTINGS: 'kangbaca_reader_settings_v3',
-  SEED: 'kangbaca_seed_v1',
+  DELETED_COMICS: 'kangbaca_deleted_comics_v3',
 };
 
-const SEED_VERSION = '2026-11-catalog-20';
-
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [comics, setComics] = useState<Comic[]>(INITIAL_COMICS);
-  const [chapters, setChapters] = useState<Chapter[]>(INITIAL_CHAPTERS);
+  const [comics, setComics] = useState<Comic[]>([]);
+  const [chapters, setChapters] = useState<Chapter[]>([]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [readingHistory, setReadingHistory] = useState<ReadingHistory[]>([]);
   const historyRef = useRef<ReadingHistory[]>([]);
@@ -113,63 +111,73 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         try { localStorage.removeItem(key); } catch {}
       });
 
+      // Ambil daftar id komik yang telah dihapus user secara permanen
+      const deletedComicIds = new Set<string>();
+      try {
+        const storedDeleted = localStorage.getItem(STORAGE_KEYS.DELETED_COMICS);
+        if (storedDeleted) {
+          const parsedDeleted = JSON.parse(storedDeleted);
+          if (Array.isArray(parsedDeleted)) {
+            parsedDeleted.forEach((id: string) => deletedComicIds.add(id));
+          }
+        }
+      } catch {}
+
       let restoredComics: Comic[] | null = null;
       const storedComics = localStorage.getItem(STORAGE_KEYS.COMICS);
-      if (storedComics) {
+      if (storedComics !== null) {
+        // Data komik sudah ada di browser ini (termasuk jika user sengaja menghapus semua komik hingga [])
         try {
           const parsed = JSON.parse(storedComics);
-          if (Array.isArray(parsed) && parsed.length > 0) restoredComics = parsed;
+          if (Array.isArray(parsed)) {
+            restoredComics = parsed.filter((c: Comic) => !deletedComicIds.has(c.id));
+          }
         } catch {}
+      } else {
+        // Pengguna baru pertama kali membuka situs
+        restoredComics = INITIAL_COMICS.filter((c) => !deletedComicIds.has(c.id));
       }
 
       let restoredChapters: Chapter[] | null = null;
       const storedChapters = localStorage.getItem(STORAGE_KEYS.CHAPTERS);
-      if (storedChapters) {
+      if (storedChapters !== null) {
         try {
           const parsed = JSON.parse(storedChapters);
-          if (Array.isArray(parsed) && parsed.length > 0) restoredChapters = parsed;
+          if (Array.isArray(parsed)) {
+            restoredChapters = parsed.filter((ch: Chapter) => !deletedComicIds.has(ch.comic_id));
+          }
         } catch {}
+      } else {
+        restoredChapters = INITIAL_CHAPTERS.filter((ch) => !deletedComicIds.has(ch.comic_id));
       }
 
-      // One-time catalog upgrade: add newly shipped seed comics/chapters
-      // without discarding content the user already has in this browser.
-      if (localStorage.getItem(STORAGE_KEYS.SEED) !== SEED_VERSION) {
-        const comicIds = new Set((restoredComics ?? []).map((c) => c.id));
-        restoredComics = [
-          ...(restoredComics ?? []),
-          ...INITIAL_COMICS.filter((c) => !comicIds.has(c.id)),
-        ];
-        const chapterIds = new Set((restoredChapters ?? []).map((c) => c.id));
-        restoredChapters = [
-          ...(restoredChapters ?? []),
-          ...INITIAL_CHAPTERS.filter((c) => !chapterIds.has(c.id)),
-        ];
-        // Persist synchronously so React StrictMode's second effect run (dev)
-        // reads the upgraded catalog instead of the stale stored copy.
-        try {
-          localStorage.setItem(STORAGE_KEYS.COMICS, JSON.stringify(restoredComics));
-          localStorage.setItem(STORAGE_KEYS.CHAPTERS, JSON.stringify(restoredChapters));
-        } catch {}
-        localStorage.setItem(STORAGE_KEYS.SEED, SEED_VERSION);
-      }
-
-      if (restoredComics) setComics(restoredComics);
-      if (restoredChapters) setChapters(restoredChapters);
+      if (restoredComics !== null) setComics(restoredComics);
+      if (restoredChapters !== null) setChapters(restoredChapters);
 
       const storedBookmarks = localStorage.getItem(STORAGE_KEYS.BOOKMARKS);
-      if (storedBookmarks) setBookmarks(JSON.parse(storedBookmarks));
+      if (storedBookmarks) {
+        try { setBookmarks(JSON.parse(storedBookmarks)); } catch {}
+      }
 
       const storedHistory = localStorage.getItem(STORAGE_KEYS.HISTORY);
-      if (storedHistory) setReadingHistory(JSON.parse(storedHistory));
+      if (storedHistory) {
+        try { setReadingHistory(JSON.parse(storedHistory)); } catch {}
+      }
 
       const storedComments = localStorage.getItem(STORAGE_KEYS.COMMENTS);
-      if (storedComments) setComments(JSON.parse(storedComments));
+      if (storedComments) {
+        try { setComments(JSON.parse(storedComments)); } catch {}
+      }
 
       const storedRatings = localStorage.getItem(STORAGE_KEYS.RATINGS);
-      if (storedRatings) setUserRatings(JSON.parse(storedRatings));
+      if (storedRatings) {
+        try { setUserRatings(JSON.parse(storedRatings)); } catch {}
+      }
 
       const storedUsers = localStorage.getItem(STORAGE_KEYS.USERS);
-      if (storedUsers) setUsers(JSON.parse(storedUsers));
+      if (storedUsers) {
+        try { setUsers(JSON.parse(storedUsers)); } catch {}
+      }
 
       const storedUser = localStorage.getItem(STORAGE_KEYS.USER);
       if (storedUser) {
@@ -185,35 +193,51 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       const storedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-      if (storedSettings) setReaderSettings(JSON.parse(storedSettings));
+      if (storedSettings) {
+        try { setReaderSettings(JSON.parse(storedSettings)); } catch {}
+      }
 
       // Sync comics & chapters from MySQL database
       fetch('/api/comics')
         .then((res) => res.json())
         .then((data) => {
-          if (data.success && Array.isArray(data.comics) && data.comics.length > 0) {
-            setComics((prev) => {
-              const dbMap = new Map(data.comics.map((c: Comic) => [c.id, c]));
-              const merged = [...data.comics];
-              prev.forEach((local) => {
-                if (!dbMap.has(local.id)) {
-                  merged.push(local);
-                }
+          if (data.success && Array.isArray(data.comics)) {
+            // Ambil blacklist deleted terkini
+            let activeDeleted = new Set<string>();
+            try {
+              const cur = localStorage.getItem(STORAGE_KEYS.DELETED_COMICS);
+              if (cur) activeDeleted = new Set(JSON.parse(cur));
+            } catch {}
+
+            const activeDbComics = data.comics.filter((c: Comic) => !activeDeleted.has(c.id));
+            const activeDbChapters = Array.isArray(data.chapters)
+              ? data.chapters.filter((ch: Chapter) => !activeDeleted.has(ch.comic_id))
+              : [];
+
+            if (activeDbComics.length > 0) {
+              setComics((prev) => {
+                const dbMap = new Map(activeDbComics.map((c: Comic) => [c.id, c]));
+                const merged = [...activeDbComics];
+                prev.forEach((local) => {
+                  if (!dbMap.has(local.id) && !activeDeleted.has(local.id)) {
+                    merged.push(local);
+                  }
+                });
+                return merged;
               });
-              return merged;
-            });
-          }
-          if (data.success && Array.isArray(data.chapters) && data.chapters.length > 0) {
-            setChapters((prev) => {
-              const dbChapterMap = new Map(data.chapters.map((ch: Chapter) => [ch.id, ch]));
-              const merged = [...data.chapters];
-              prev.forEach((local) => {
-                if (!dbChapterMap.has(local.id)) {
-                  merged.push(local);
-                }
+            }
+            if (activeDbChapters.length > 0) {
+              setChapters((prev) => {
+                const dbChapterMap = new Map(activeDbChapters.map((ch: Chapter) => [ch.id, ch]));
+                const merged = [...activeDbChapters];
+                prev.forEach((local) => {
+                  if (!dbChapterMap.has(local.id) && !activeDeleted.has(local.comic_id)) {
+                    merged.push(local);
+                  }
+                });
+                return merged;
               });
-              return merged;
-            });
+            }
           }
         })
         .catch((err) => console.warn('[StoreContext] Fetch DB comics failed:', err));
@@ -382,14 +406,40 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const deleteComic = (id: string) => {
+    // 1. Catat ke daftar komik yang dihapus agar tidak pernah dipulihkan oleh database sync
+    try {
+      const stored = localStorage.getItem(STORAGE_KEYS.DELETED_COMICS);
+      const list: string[] = stored ? JSON.parse(stored) : [];
+      if (!list.includes(id)) {
+        list.push(id);
+        localStorage.setItem(STORAGE_KEYS.DELETED_COMICS, JSON.stringify(list));
+      }
+    } catch {}
+
     const removedChapterIds = chapters.filter((ch) => ch.comic_id === id).map((ch) => ch.id);
-    setComics((prev) => prev.filter((c) => c.id !== id));
-    setChapters((prev) => prev.filter((ch) => ch.comic_id !== id));
-    setBookmarks((prev) => prev.filter((b) => b.comic_id !== id));
-    setReadingHistory((prev) => prev.filter((h) => h.comic_id !== id));
-    setComments((prev) =>
-      prev.filter((cm) => cm.comic_id !== id && !removedChapterIds.includes(cm.chapter_id ?? ''))
-    );
+    const nextComics = comics.filter((c) => c.id !== id);
+    const nextChapters = chapters.filter((ch) => ch.comic_id !== id);
+    const nextBookmarks = bookmarks.filter((b) => b.comic_id !== id);
+    const nextHistory = readingHistory.filter((h) => h.comic_id !== id);
+    const nextComments = comments.filter((cm) => cm.comic_id !== id && !removedChapterIds.includes(cm.chapter_id ?? ''));
+
+    setComics(nextComics);
+    setChapters(nextChapters);
+    setBookmarks(nextBookmarks);
+    setReadingHistory(nextHistory);
+    setComments(nextComments);
+
+    // 2. Simpan langsung secara sinkron ke localStorage agar tidak hilang saat reload cepat
+    try {
+      localStorage.setItem(STORAGE_KEYS.COMICS, JSON.stringify(nextComics));
+      localStorage.setItem(STORAGE_KEYS.CHAPTERS, JSON.stringify(nextChapters));
+      localStorage.setItem(STORAGE_KEYS.BOOKMARKS, JSON.stringify(nextBookmarks));
+      localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(nextHistory));
+      localStorage.setItem(STORAGE_KEYS.COMMENTS, JSON.stringify(nextComments));
+    } catch (e) {
+      console.warn('LocalStorage save failed on deleteComic', e);
+    }
+
     void apiSync(`/api/comics/${id}`, 'DELETE');
   };
 
@@ -593,7 +643,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     comicId: string,
     content: string,
     isSpoiler: boolean,
-    parentId: string | null = null
+    parentId: string | null = null,
+    imageUrl: string = ''
   ) => {
     const newComment: Comment = {
       id: `comment-${Date.now()}`,
@@ -603,6 +654,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       parent_id: parentId,
       content,
       is_spoiler: isSpoiler,
+      image_url: imageUrl || undefined,
       created_at: new Date().toISOString(),
       user: {
         username: currentUser ? currentUser.username : 'Tamu Pembaca',
@@ -671,9 +723,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             }
             if (localFound.role === 'admin') {
               if (!password) return { success: false, error: 'Harap masukkan password administrator.' };
-              if (password !== localFound.password && password !== 'admin' && password !== 'admin123') {
-                return { success: false, error: 'Password administrator salah.' };
-              }
+              // Offline admin: tidak ada credential lokal yang disimpan — arahkan ke DB
+              return { success: false, error: 'Login admin offline tidak tersedia. Aktifkan database.' };
             }
             setCurrentUser(localFound);
             return { success: true, user: localFound };
@@ -703,9 +754,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
         if (localFound.role === 'admin') {
           if (!password) return { success: false, error: 'Harap masukkan password administrator.' };
-          if (password !== localFound.password && password !== 'admin' && password !== 'admin123') {
-            return { success: false, error: 'Password administrator salah.' };
-          }
+          // Admin offline: tidak ada credential lokal tersimpan — arahkan ke DB
+          return { success: false, error: 'Login admin offline tidak tersedia. Aktifkan database.' };
         }
         setCurrentUser(localFound);
         return { success: true, user: localFound };
@@ -766,7 +816,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return { success: true, user: result.user };
     } catch (err) {
       console.error('[addAdminUser]', err);
-      // Offline fallback: create admin user locally
+      // Offline fallback: create admin user locally (password tidak disimpan di state)
       const localAdmin: Profile = {
         id: `local-admin-${Date.now()}`,
         username: data.username.trim(),
@@ -774,7 +824,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         avatar_url: '',
         role: 'admin',
         status: 'active',
-        password: data.password || 'admin',
         created_at: new Date().toISOString(),
       };
       setUsers((prev) => [localAdmin, ...prev]);
@@ -807,8 +856,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       .catch((err) => console.error('[deleteUser]', err));
   };
 
-  // User Auth Simulation (for quick test/demo)
+  // User Auth Simulation (hanya untuk development/demo — dinonaktifkan di production)
   const loginAsDemoUser = (role: 'user' | 'admin' = 'user') => {
+    if (process.env.NODE_ENV === 'production') return; // disabled in production
     if (role === 'admin') {
       const existingAdmin = users.find((u) => u.role === 'admin') || INITIAL_USERS[0];
       setCurrentUser(existingAdmin);
@@ -841,6 +891,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       localStorage.removeItem(STORAGE_KEYS.BOOKMARKS);
       localStorage.removeItem(STORAGE_KEYS.HISTORY);
       localStorage.removeItem(STORAGE_KEYS.RATINGS);
+      localStorage.removeItem(STORAGE_KEYS.DELETED_COMICS);
       localStorage.removeItem('kangbaca_comics_v1');
       localStorage.removeItem('kangbaca_chapters_v1');
     } catch (e) {

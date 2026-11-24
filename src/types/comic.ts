@@ -85,6 +85,7 @@ export interface Comment {
   parent_id?: string | null;
   content: string;
   is_spoiler: boolean;
+  image_url?: string;
   created_at: string;
   user?: {
     username: string;

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hashPassword } from '@/lib/auth/password';
 import { setSessionCookie } from '@/lib/auth/session';
+import { isRateLimited, getClientIp } from '@/lib/utils/rateLimiter';
 
 interface DbUser {
   id: string;
@@ -14,6 +15,15 @@ interface DbUser {
 
 /** POST /api/auth/register — registrasi pembaca dan langsung membuat sesi. */
 export async function POST(request: NextRequest) {
+  // Rate limit: maks 5 registrasi per IP per jam
+  const ip = getClientIp(request);
+  if (isRateLimited(`register:${ip}`, 5, 60 * 60 * 1000)) {
+    return NextResponse.json(
+      { success: false, error: 'Terlalu banyak percobaan registrasi. Coba lagi dalam 1 jam.' },
+      { status: 429 }
+    );
+  }
+
   const { username, email, password } = await request.json() as {
     username?: string;
     email?: string;

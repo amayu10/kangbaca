@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Comic } from '@/types/comic';
 import { useStore } from '@/lib/data/StoreContext';
@@ -17,6 +17,7 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
   const [prevHover, setPrevHover] = useState(false);
   const [nextHover, setNextHover] = useState(false);
   const { isBookmarked, toggleBookmark } = useStore();
+  const touchStartX = useRef<number | null>(null);
 
   const featured = comics.slice(0, 5);
 
@@ -61,6 +62,16 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
       }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
+      onTouchEnd={(e) => {
+        if (touchStartX.current === null) return;
+        const dx = e.changedTouches[0].clientX - touchStartX.current;
+        if (Math.abs(dx) > 50) {
+          if (dx < 0) handleNext();
+          else handlePrev();
+        }
+        touchStartX.current = null;
+      }}
     >
       <div style={{ height: 'clamp(200px, 26vw, 340px)', position: 'relative', overflow: 'hidden' }}>
         {/* Comic banner background */}
@@ -102,6 +113,7 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
         {/* Left Arrow Button */}
         <button
           type="button"
+          className="carousel-arrow"
           aria-label="Komik Sebelumnya"
           onClick={handlePrev}
           onMouseEnter={() => setPrevHover(true)}
@@ -133,6 +145,7 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
         {/* Right Arrow Button */}
         <button
           type="button"
+          className="carousel-arrow"
           aria-label="Komik Berikutnya"
           onClick={handleNext}
           onMouseEnter={() => setNextHover(true)}
@@ -201,8 +214,9 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
 
           {/* Metadata & Actions */}
           <div style={{ flex: 1, minWidth: 0, paddingBottom: 6, pointerEvents: 'auto' }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12, alignItems: 'center' }}>
+            <div className="carousel-meta" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12, alignItems: 'center' }}>
               <span
+                className="carousel-type-badge"
                 style={{
                   fontSize: 10,
                   fontWeight: 800,
@@ -217,6 +231,7 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
                 Featured {c.type}
               </span>
               <span
+                className="carousel-rating"
                 style={{
                   fontSize: 11,
                   fontWeight: 700,
@@ -233,7 +248,7 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
                 <Star size={12} fill="#fbbf24" color="#fbbf24" />
                 {c.rating.toFixed(2)}
               </span>
-              <span style={{ fontSize: 11, color: '#888', display: 'flex', alignItems: 'center', gap: 4 }}>
+              <span className="carousel-views" style={{ fontSize: 11, color: '#888', display: 'flex', alignItems: 'center', gap: 4 }}>
                 <Eye size={12} />
                 {formatNumber(c.views_count)} dibaca
               </span>
@@ -343,7 +358,7 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
 
               <Link
                 href={`/comics/${c.slug}`}
-                className="carousel-action-btn"
+                className="carousel-action-btn carousel-detail-btn"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -374,7 +389,7 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
 
               <button
                 type="button"
-                className="carousel-action-btn"
+                className="carousel-action-btn carousel-bookmark-btn"
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -397,7 +412,7 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
                 }}
               >
                 <Bookmark size={15} fill={bookmarked ? '#000000' : 'none'} color={bookmarked ? '#000000' : '#ffffff'} />
-                <span>{bookmarked ? 'Tersimpan' : 'Pustaka'}</span>
+                <span className="carousel-bookmark-label">{bookmarked ? 'Tersimpan' : 'Pustaka'}</span>
               </button>
             </div>
           </div>
@@ -447,22 +462,50 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
 
       <style>{`
         @media (max-width: 768px) {
+          .carousel-arrow {
+            display: none !important;
+          }
           .carousel-content-wrap {
-            padding: 12px 48px 12px 14px !important;
+            padding: 12px 14px !important;
             gap: 10px !important;
             align-items: flex-end !important;
           }
+          .carousel-meta {
+            gap: 5px !important;
+            margin-bottom: 6px !important;
+          }
+          .carousel-type-badge {
+            font-size: 8px !important;
+            padding: 2px 5px !important;
+          }
+          .carousel-rating {
+            font-size: 8px !important;
+            padding: 2px 5px !important;
+          }
+          .carousel-views {
+            font-size: 8px !important;
+          }
           .carousel-cover-poster {
-            width: 72px !important;
+            width: 64px !important;
           }
           .carousel-title {
             font-size: 12px !important;
-            line-height: 1.3 !important;
-            margin-bottom: 6px !important;
+            line-height: 1.25 !important;
+            letter-spacing: 0 !important;
+            margin: 0 0 8px !important;
           }
           .carousel-action-btn {
             font-size: 10px !important;
-            padding: 6px 12px !important;
+            padding: 6px 10px !important;
+          }
+          .carousel-detail-btn {
+            display: none !important;
+          }
+          .carousel-bookmark-label {
+            display: none !important;
+          }
+          .carousel-bookmark-btn {
+            padding: 6px 8px !important;
           }
           .carousel-synopsis {
             display: none !important;
@@ -476,11 +519,7 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
             display: none !important;
           }
           .carousel-content-wrap {
-            padding: 10px 40px 10px 12px !important;
-          }
-          .carousel-action-btn {
-            font-size: 10px !important;
-            padding: 5px 10px !important;
+            padding: 10px 12px !important;
           }
         }
       `}</style>

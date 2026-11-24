@@ -136,50 +136,10 @@ export default function HomePage() {
       {comics.length === 0 ? (
         <div style={{ padding: '60px 24px', textAlign: 'center', background: '#0d0d0d', border: '1px solid #1a1a1a', borderRadius: 14, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
           <img src="/logo.png" alt="KangBaca" style={{ height: 60, width: 'auto', objectFit: 'contain' }} />
-          <h2 className="empty-title" style={{ fontSize: 18, fontWeight: 800, color: '#fff', margin: 0 }}>Selamat Datang di KangBaca</h2>
+          <h2 className="empty-title" style={{ fontSize: 18, fontWeight: 800, color: '#fff', margin: 0 }}>Belum Ada Komik</h2>
           <p className="empty-sub" style={{ fontSize: 13, color: '#777', maxWidth: 460, margin: 0, lineHeight: 1.6 }}>
-            Platform baca komik digital modern. Belum ada komik di katalog — administrator dapat menambahkan judul baru melalui dashboard admin.
+            Belum ada komik yang tersedia saat ini. Silakan kunjungi kembali nanti untuk update rilis terbaru.
           </p>
-          {currentUser?.role === 'admin' ? (
-            <Link
-              href="/admin"
-              style={{
-                marginTop: 6,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '10px 22px',
-                background: '#fff',
-                color: '#000',
-                borderRadius: 8,
-                fontSize: 13,
-                fontWeight: 700,
-                textDecoration: 'none',
-              }}
-            >
-              Buka Dashboard Admin untuk Tambah Komik →
-            </Link>
-          ) : (
-            <Link
-              href="/comics"
-              style={{
-                marginTop: 6,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '10px 20px',
-                background: '#1a1a1a',
-                border: '1px solid #333',
-                color: '#ddd',
-                borderRadius: 8,
-                fontSize: 13,
-                fontWeight: 600,
-                textDecoration: 'none',
-              }}
-            >
-              Jelajahi Katalog Komik
-            </Link>
-          )}
         </div>
       ) : (
         <>
