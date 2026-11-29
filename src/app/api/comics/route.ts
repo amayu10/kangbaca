@@ -2,68 +2,73 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Comic, Chapter, Genre } from '@/types/comic';
 import { adminGuard } from '@/lib/auth/session';
 import { saveComic } from '@/lib/db/comics';
+import { supabaseAdmin, isSupabaseAdminConfigured } from '@/lib/supabase/admin';
 
 /**
  * GET /api/comics
- * Mengambil daftar komik, genre terkait, dan chapter langsung dari MySQL (Laragon).
- * Jika MySQL sedang tidak aktif, mengembalikan list kosong secara aman.
+ * Mengambil daftar komik, genre terkait, dan chapter dari Supabase API.
+ * Jika Supabase belum aktif atau kosong, mengembalikan list kosong secara aman.
  */
 export async function GET() {
+  if (!isSupabaseAdminConfigured()) {
+    return NextResponse.json({ success: true, comics: [], chapters: [] });
+  }
+
   try {
-    const { query } = await import('@/lib/db/mysql');
-
     // 1. Ambil semua komik
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const comicRows = await query<any[]>(
-      `SELECT id, title, slug, synopsis, cover_url, banner_url, author, artist,
-              type, status, CAST(rating AS DOUBLE) as rating, CAST(views_count AS UNSIGNED) as views_count,
-              CAST(latest_chapter AS DOUBLE) as latest_chapter,
-              DATE_FORMAT(updated_at, '%Y-%m-%dT%H:%i:%s.000Z') as updated_at,
-              DATE_FORMAT(created_at, '%Y-%m-%dT%H:%i:%s.000Z') as created_at
-       FROM comics
-       ORDER BY rating DESC, created_at DESC`
-    );
+    const { data: comicRows, error: comicErr } = await supabaseAdmin
+      .from('comics')
+      .select('*')
+      .order('rating', { ascending: false })
+      .order('created_at', { ascending: false });
 
-    if (!comicRows || comicRows.length === 0) {
+    if (comicErr || !comicRows || comicRows.length === 0) {
+      if (comicErr) console.warn('[GET /api/comics] Supabase comicErr:', comicErr.message);
       return NextResponse.json({ success: true, comics: [], chapters: [] });
     }
 
     // 2. Ambil semua relasi genre
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const genreRows = await query<any[]>(
-      `SELECT cg.comic_id, g.id, g.name, g.slug
-       FROM comic_genres cg
-       JOIN genres g ON cg.genre_id = g.id`
-    );
+    const { data: genreRows, error: genreErr } = await supabaseAdmin
+      .from('comic_genres')
+      .select('comic_id, genres(id, name, slug)');
+
+    if (genreErr) console.warn('[GET /api/comics] Supabase genreErr:', genreErr.message);
 
     const genresByComicId: Record<string, Genre[]> = {};
-    for (const row of genreRows) {
+    for (const row of (genreRows || [])) {
+      if (!row.comic_id) continue;
       if (!genresByComicId[row.comic_id]) {
         genresByComicId[row.comic_id] = [];
       }
-      genresByComicId[row.comic_id].push({
-        id: row.id,
-        name: row.name,
-        slug: row.slug,
-      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const g = row.genres as any;
+      if (g) {
+        genresByComicId[row.comic_id].push({
+          id: g.id,
+          name: g.name,
+          slug: g.slug,
+        });
+      }
     }
 
     // 3. Ambil semua chapter
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const chapterRows = await query<any[]>(
-      `SELECT id, comic_id, CAST(chapter_number AS DOUBLE) as chapter_number,
-              title, pages,
-              DATE_FORMAT(created_at, '%Y-%m-%dT%H:%i:%s.000Z') as created_at
-       FROM chapters
-       ORDER BY chapter_number ASC`
-    );
+    const { data: chapterRows, error: chapterErr } = await supabaseAdmin
+      .from('chapters')
+      .select('id, comic_id, chapter_number, title, pages, created_at')
+      .order('chapter_number', { ascending: true });
+
+    if (chapterErr) console.warn('[GET /api/comics] Supabase chapterErr:', chapterErr.message);
 
     const parsedChapters: Chapter[] = (chapterRows || []).map((ch) => ({
       id: ch.id,
       comic_id: ch.comic_id,
       chapter_number: Number(ch.chapter_number),
       title: ch.title || undefined,
-      pages: typeof ch.pages === 'string' ? JSON.parse(ch.pages) : ch.pages || [],
+      pages: Array.isArray(ch.pages)
+        ? ch.pages
+        : typeof ch.pages === 'string'
+          ? JSON.parse(ch.pages)
+          : [],
       created_at: ch.created_at || new Date().toISOString(),
     }));
 
@@ -93,14 +98,14 @@ export async function GET() {
       chapters: parsedChapters,
     });
   } catch (err) {
-    console.warn('[GET /api/comics] MySQL offline atau error:', err);
+    console.warn('[GET /api/comics] Supabase error:', err);
     return NextResponse.json({ success: true, comics: [], chapters: [] });
   }
 }
 
 /**
  * POST /api/comics
- * Upsert metadata komik + relasi genre ke MySQL. Hanya administrator.
+ * Upsert metadata komik + relasi genre ke Supabase. Hanya administrator.
  */
 export async function POST(request: NextRequest) {
   const denied = adminGuard(request);
@@ -119,7 +124,7 @@ export async function POST(request: NextRequest) {
     await saveComic(comic);
     return NextResponse.json({ success: true, persisted: true });
   } catch (err) {
-    console.warn('[POST /api/comics] MySQL offline, perubahan hanya tersimpan lokal:', err);
+    console.warn('[POST /api/comics] Supabase error, perubahan hanya tersimpan lokal:', err);
     return NextResponse.json({ success: true, persisted: false });
   }
 }

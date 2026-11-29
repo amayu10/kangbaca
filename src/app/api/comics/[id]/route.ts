@@ -26,7 +26,7 @@ export async function PATCH(request: NextRequest, context: Context) {
     await saveComic({ ...comic, id });
     return NextResponse.json({ success: true, persisted: true });
   } catch (err) {
-    console.warn('[PATCH /api/comics/[id]] MySQL offline, perubahan hanya tersimpan lokal:', err);
+    console.warn('[PATCH /api/comics/[id]] Database offline, perubahan hanya tersimpan lokal:', err);
     return NextResponse.json({ success: true, persisted: false });
   }
 }
@@ -42,7 +42,7 @@ export async function DELETE(request: NextRequest, context: Context) {
     await deleteComicRecord(id);
     return NextResponse.json({ success: true, persisted: true });
   } catch (err) {
-    console.warn('[DELETE /api/comics/[id]] MySQL offline:', err);
+    console.warn('[DELETE /api/comics/[id]] Database offline:', err);
     return NextResponse.json({ success: true, persisted: false });
   }
 }

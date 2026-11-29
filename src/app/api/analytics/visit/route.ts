@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { query } from '@/lib/db/mysql';
+import { supabaseAdmin, isSupabaseAdminConfigured } from '@/lib/supabase/admin';
 
 interface VisitBody {
   path?: string;
   visitorId?: string;
 }
 
-/** POST /api/analytics/visit — catat satu kunjungan halaman publik. */
+/** POST /api/analytics/visit — catat satu kunjungan halaman publik ke Supabase. */
 export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as VisitBody | null;
   const path = body?.path;
@@ -19,11 +19,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, recorded: false });
   }
 
+  if (!isSupabaseAdminConfigured()) {
+    return NextResponse.json({ success: true, recorded: false });
+  }
+
   try {
-    await query('INSERT INTO site_visits (visitor_id, path) VALUES (?, ?)', [visitorId, path]);
+    await supabaseAdmin.from('site_visits').insert({
+      visitor_id: visitorId,
+      path: path,
+    });
     return NextResponse.json({ success: true, recorded: true });
   } catch (err) {
-    console.warn('[POST /api/analytics/visit] MySQL offline:', err);
+    console.warn('[POST /api/analytics/visit] Gagal menyimpan visit:', err);
     return NextResponse.json({ success: true, recorded: false });
   }
 }

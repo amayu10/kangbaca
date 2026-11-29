@@ -26,7 +26,7 @@ export async function PATCH(request: NextRequest, context: Context) {
     await saveChapter({ ...chapter, id, pages: Array.isArray(chapter.pages) ? chapter.pages : [] });
     return NextResponse.json({ success: true, persisted: true });
   } catch (err) {
-    console.warn('[PATCH /api/chapters/[id]] MySQL offline:', err);
+    console.warn('[PATCH /api/chapters/[id]] Database offline:', err);
     return NextResponse.json({ success: true, persisted: false });
   }
 }
@@ -42,7 +42,7 @@ export async function DELETE(request: NextRequest, context: Context) {
     await deleteChapterRecord(id);
     return NextResponse.json({ success: true, persisted: true });
   } catch (err) {
-    console.warn('[DELETE /api/chapters/[id]] MySQL offline:', err);
+    console.warn('[DELETE /api/chapters/[id]] Database offline:', err);
     return NextResponse.json({ success: true, persisted: false });
   }
 }

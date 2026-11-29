@@ -1,10 +1,11 @@
 import type { MetadataRoute } from 'next';
+import { supabaseAdmin, isSupabaseAdminConfigured } from '@/lib/supabase/admin';
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://kangbaca.com';
 
 /**
  * Sitemap dinamis untuk KangBaca.
- * Mengambil data komik dari MySQL (jika tersedia) atau menggunakan data statis.
+ * Mengambil data komik dari Supabase (jika tersedia) atau menggunakan data statis.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
@@ -34,24 +35,27 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  // Ambil data komik dari DB untuk sitemap dinamis
-  try {
-    const { query } = await import('@/lib/db/mysql');
-    const comics = await query<{ slug: string; updated_at: string }[]>(
-      `SELECT slug, DATE_FORMAT(updated_at, '%Y-%m-%dT%H:%i:%s.000Z') as updated_at
-       FROM comics ORDER BY updated_at DESC`
-    );
+  if (isSupabaseAdminConfigured()) {
+    try {
+      const { data: comics } = await supabaseAdmin
+        .from('comics')
+        .select('slug, updated_at')
+        .order('updated_at', { ascending: false });
 
-    const comicRoutes: MetadataRoute.Sitemap = comics.map((c) => ({
-      url: `${BASE_URL}/comics/${c.slug}`,
-      lastModified: new Date(c.updated_at),
-      changeFrequency: 'weekly' as const,
-      priority: 0.8,
-    }));
+      if (comics && comics.length > 0) {
+        const comicRoutes: MetadataRoute.Sitemap = comics.map((c) => ({
+          url: `${BASE_URL}/comics/${c.slug}`,
+          lastModified: new Date(c.updated_at),
+          changeFrequency: 'weekly' as const,
+          priority: 0.8,
+        }));
 
-    return [...staticRoutes, ...comicRoutes];
-  } catch {
-    // MySQL tidak aktif — kembalikan hanya static routes
-    return staticRoutes;
+        return [...staticRoutes, ...comicRoutes];
+      }
+    } catch {
+      // Abaikan jika Supabase tidak merespons
+    }
   }
+
+  return staticRoutes;
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hashPassword } from '@/lib/auth/password';
 import { adminGuard } from '@/lib/auth/session';
+import { supabaseAdmin, isSupabaseAdminConfigured } from '@/lib/supabase/admin';
 
 interface DbUser {
   id: string;
@@ -13,26 +14,32 @@ interface DbUser {
 }
 
 /**
- * GET /api/users          → ambil semua user (admin only)
- * POST /api/users         → tambah user/admin baru (admin only)
- *
- * Falls back gracefully when MySQL is unavailable.
- * StoreContext uses localStorage as the primary source of truth.
+ * GET /api/users  → ambil semua user via Supabase (admin only)
+ * POST /api/users → tambah user/admin baru via Supabase (admin only)
  */
 
 export async function GET(request: NextRequest) {
   const denied = adminGuard(request);
   if (denied) return denied;
 
+  if (!isSupabaseAdminConfigured()) {
+    return NextResponse.json({ success: true, users: [] });
+  }
+
   try {
-    const { query } = await import('@/lib/db/mysql');
-    const rows = await query<DbUser[]>(
-      `SELECT id, username, email, avatar_url, role, status, created_at
-       FROM users ORDER BY created_at DESC`
-    );
-    return NextResponse.json({ success: true, users: rows });
+    const { data: rows, error } = await supabaseAdmin
+      .from('users')
+      .select('id, username, email, avatar_url, role, status, created_at')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.warn('[GET /api/users] Supabase error:', error.message);
+      return NextResponse.json({ success: true, users: [] });
+    }
+
+    return NextResponse.json({ success: true, users: rows || [] });
   } catch (_err) {
-    console.warn('[GET /api/users] MySQL offline');
+    console.warn('[GET /api/users] Supabase offline');
     return NextResponse.json({ success: true, users: [] });
   }
 }
@@ -41,7 +48,7 @@ export async function POST(request: NextRequest) {
   const denied = adminGuard(request);
   if (denied) return denied;
 
-  const { username, email, password, role = 'user' } = await request.json() as {
+  const { username, email, password, role = 'user' } = (await request.json()) as {
     username: string;
     email: string;
     password?: string;
@@ -55,57 +62,59 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const safeRole = role === 'admin' ? 'admin' : 'user';
+  const safeRole: 'user' | 'admin' = role === 'admin' ? 'admin' : 'user';
+  const cleanUsername = username.trim();
+  const cleanEmail = email.trim();
 
-  try {
-    const { query } = await import('@/lib/db/mysql');
+  if (isSupabaseAdminConfigured()) {
+    try {
+      const { data: existing } = await supabaseAdmin
+        .from('users')
+        .select('id')
+        .or(`username.ilike.${cleanUsername},email.ilike.${cleanEmail}`)
+        .limit(1);
 
-    const existing = await query<{ id: string }[]>(
-      `SELECT id FROM users WHERE LOWER(username) = ? OR LOWER(email) = ? LIMIT 1`,
-      [username.trim().toLowerCase(), email.trim().toLowerCase()]
-    );
+      if (existing && existing.length > 0) {
+        return NextResponse.json(
+          { success: false, error: 'Username atau email sudah digunakan.' },
+          { status: 409 }
+        );
+      }
 
-    if (existing.length > 0) {
-      return NextResponse.json(
-        { success: false, error: 'Username atau email sudah digunakan.' },
-        { status: 409 }
-      );
+      const { data: created, error } = await supabaseAdmin
+        .from('users')
+        .insert({
+          username: cleanUsername,
+          email: cleanEmail,
+          password: hashPassword(password || ''),
+          avatar_url: '',
+          role: safeRole,
+          status: 'active',
+        })
+        .select('id, username, email, avatar_url, role, status, created_at')
+        .single();
+
+      if (!error && created) {
+        return NextResponse.json({ success: true, user: created });
+      }
+    } catch (_dbErr) {
+      console.warn('[POST /api/users] Supabase offline, creating local user');
     }
-
-    await query(
-      `INSERT INTO users (username, email, password, avatar_url, role, status)
-       VALUES (?, ?, ?, ?, ?, 'active')`,
-      [
-        username.trim(),
-        email.trim(),
-        hashPassword(password || ''),
-        '',
-        safeRole,
-      ]
-    );
-
-    const [created] = await query<DbUser[]>(
-      `SELECT id, username, email, avatar_url, role, status, created_at
-       FROM users WHERE LOWER(username) = ? LIMIT 1`,
-      [username.trim().toLowerCase()]
-    );
-
-    return NextResponse.json({ success: true, user: created });
-  } catch (_dbErr) {
-    console.warn('[POST /api/users] MySQL offline, creating local user');
   }
 
   // Offline fallback: return locally-generated user
+  const localUser: DbUser = {
+    id: `local-${Date.now()}`,
+    username: cleanUsername,
+    email: cleanEmail,
+    avatar_url: '',
+    role: safeRole,
+    status: 'active',
+    created_at: new Date().toISOString(),
+  };
+
   return NextResponse.json({
     success: true,
-    user: {
-      id: `local-${Date.now()}`,
-      username: username.trim(),
-      email: email.trim(),
-      avatar_url: '',
-      role: safeRole,
-      status: 'active',
-      created_at: new Date().toISOString(),
-    },
+    user: localUser,
   });
 }

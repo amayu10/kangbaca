@@ -155,7 +155,7 @@ export default function AdminOverviewPage() {
             {users.length} <span style={{ fontSize: 13, fontWeight: 500, color: '#777' }}>Akun</span>
           </>,
           <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ color: '#4ade80' }}>● MySQL Aktif</span>
+            <span style={{ color: '#4ade80' }}>● Supabase Aktif</span>
             <span>·</span>
             <span>{comments.length} Komentar</span>
           </span>

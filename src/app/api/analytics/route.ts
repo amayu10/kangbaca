@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminGuard } from '@/lib/auth/session';
-import { query } from '@/lib/db/mysql';
-
-interface CountRow { c: number }
-interface DayRow { d: string; c: number }
-interface PathRow { path: string; c: number }
+import { supabaseAdmin, isSupabaseAdminConfigured } from '@/lib/supabase/admin';
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 
@@ -12,49 +8,86 @@ function wibDateStr(ts: number): string {
   return new Date(ts + WIB_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-/** GET /api/analytics — agregasi kunjungan situs (admin). */
+/** GET /api/analytics — agregasi kunjungan situs via Supabase (admin). */
 export async function GET(request: NextRequest) {
   const denied = adminGuard(request);
   if (denied) return denied;
 
-  try {
-    const total = await query<CountRow[]>('SELECT COUNT(*) AS c FROM site_visits');
-    const unique = await query<CountRow[]>('SELECT COUNT(DISTINCT visitor_id) AS c FROM site_visits');
-    const today = await query<CountRow[]>(
-      `SELECT COUNT(*) AS c FROM site_visits
-       WHERE DATE(CONVERT_TZ(created_at, '+00:00', '+07:00')) = DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+07:00'))`
-    );
-    const daily = await query<DayRow[]>(
-      `SELECT CAST(DATE(CONVERT_TZ(created_at, '+00:00', '+07:00')) AS CHAR) AS d, COUNT(*) AS c
-       FROM site_visits
-       WHERE created_at >= UTC_TIMESTAMP() - INTERVAL 13 DAY
-       GROUP BY d ORDER BY d`
-    );
-    const topPaths = await query<PathRow[]>(
-      'SELECT path, COUNT(*) AS c FROM site_visits GROUP BY path ORDER BY c DESC LIMIT 8'
-    );
+  if (!isSupabaseAdminConfigured()) {
+    return NextResponse.json({ success: true, available: false, data: null });
+  }
 
-    const dailyMap = new Map(daily.map((r) => [r.d, Number(r.c)]));
+  try {
+    // 1. Total hitungan kunjungan (head count tanpa download semua row)
+    const { count: totalVisitsCount, error: countErr } = await supabaseAdmin
+      .from('site_visits')
+      .select('*', { count: 'exact', head: true });
+
+    if (countErr) {
+      console.warn('[GET /api/analytics] Gagal menghitung total visit:', countErr.message);
+      return NextResponse.json({ success: true, available: false, data: null });
+    }
+
+    // 2. Ambil kunjungan 14 hari terakhir untuk agregasi chart & top paths
+    const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: recentVisits, error: recentErr } = await supabaseAdmin
+      .from('site_visits')
+      .select('visitor_id, path, created_at')
+      .gte('created_at', fourteenDaysAgo);
+
+    if (recentErr) {
+      console.warn('[GET /api/analytics] Gagal mengambil recent visits:', recentErr.message);
+      return NextResponse.json({ success: true, available: false, data: null });
+    }
+
+    const todayDateStr = wibDateStr(Date.now());
+    let todayCount = 0;
+    const dailyMap = new Map<string, number>();
+    const pathCountMap = new Map<string, number>();
+    const uniqueVisitorsSet = new Set<string>();
+
+    for (const v of (recentVisits || [])) {
+      if (v.visitor_id) uniqueVisitorsSet.add(v.visitor_id);
+
+      const visitDate = wibDateStr(new Date(v.created_at).getTime());
+      if (visitDate === todayDateStr) {
+        todayCount++;
+      }
+
+      dailyMap.set(visitDate, (dailyMap.get(visitDate) ?? 0) + 1);
+
+      if (v.path) {
+        pathCountMap.set(v.path, (pathCountMap.get(v.path) ?? 0) + 1);
+      }
+    }
+
+    // 14 hari terakhir time series
     const dailySeries = Array.from({ length: 14 }, (_, i) => {
       const date = wibDateStr(Date.now() - (13 - i) * 24 * 60 * 60 * 1000);
       return { date, visits: dailyMap.get(date) ?? 0 };
     });
+
+    // Top 8 halaman yang paling sering dikunjungi
+    const topPaths = Array.from(pathCountMap.entries())
+      .map(([path, visits]) => ({ path, visits }))
+      .sort((a, b) => b.visits - a.visits)
+      .slice(0, 8);
 
     return NextResponse.json({
       success: true,
       available: true,
       data: {
         totals: {
-          visits: Number(total[0]?.c ?? 0),
-          uniqueVisitors: Number(unique[0]?.c ?? 0),
-          today: Number(today[0]?.c ?? 0),
+          visits: totalVisitsCount ?? (recentVisits?.length || 0),
+          uniqueVisitors: uniqueVisitorsSet.size,
+          today: todayCount,
         },
         daily: dailySeries,
-        topPaths: topPaths.map((r) => ({ path: r.path, visits: Number(r.c) })),
+        topPaths,
       },
     });
   } catch (err) {
-    console.warn('[GET /api/analytics] MySQL offline:', err);
+    console.warn('[GET /api/analytics] Supabase error:', err);
     return NextResponse.json({ success: true, available: false, data: null });
   }
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { hashPassword } from '@/lib/auth/password';
 import { setSessionCookie } from '@/lib/auth/session';
 import { isRateLimited, getClientIp } from '@/lib/utils/rateLimiter';
+import { supabaseAdmin, isSupabaseAdminConfigured } from '@/lib/supabase/admin';
 
 interface DbUser {
   id: string;
@@ -13,7 +14,7 @@ interface DbUser {
   created_at?: string;
 }
 
-/** POST /api/auth/register — registrasi pembaca dan langsung membuat sesi. */
+/** POST /api/auth/register — registrasi pembaca via Supabase dan buat sesi. */
 export async function POST(request: NextRequest) {
   // Rate limit: maks 5 registrasi per IP per jam
   const ip = getClientIp(request);
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { username, email, password } = await request.json() as {
+  const { username, email, password } = (await request.json()) as {
     username?: string;
     email?: string;
     password?: string;
@@ -37,49 +38,60 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  try {
-    const { query } = await import('@/lib/db/mysql');
+  const cleanUsername = username.trim();
+  const cleanEmail = email.trim();
 
-    const existing = await query<{ id: string }[]>(
-      `SELECT id FROM users WHERE LOWER(username) = ? OR LOWER(email) = ? LIMIT 1`,
-      [username.trim().toLowerCase(), email.trim().toLowerCase()]
-    );
+  if (isSupabaseAdminConfigured()) {
+    try {
+      // Cek apakah username atau email sudah terdaftar
+      const { data: existing, error: checkErr } = await supabaseAdmin
+        .from('users')
+        .select('id')
+        .or(`username.ilike.${cleanUsername},email.ilike.${cleanEmail}`)
+        .limit(1);
 
-    if (existing.length > 0) {
-      return NextResponse.json(
-        { success: false, error: 'Username atau email sudah digunakan.' },
-        { status: 409 }
-      );
+      if (checkErr) {
+        console.warn('[POST /api/auth/register] Supabase checkErr:', checkErr.message);
+      } else if (existing && existing.length > 0) {
+        return NextResponse.json(
+          { success: false, error: 'Username atau email sudah digunakan.' },
+          { status: 409 }
+        );
+      }
+
+      // Simpan user baru ke Supabase
+      const { data: created, error: insertErr } = await supabaseAdmin
+        .from('users')
+        .insert({
+          username: cleanUsername,
+          email: cleanEmail,
+          password: hashPassword(password || ''),
+          avatar_url: '',
+          role: 'user',
+          status: 'active',
+        })
+        .select('id, username, email, avatar_url, role, status, created_at')
+        .single();
+
+      if (!insertErr && created) {
+        const response = NextResponse.json({ success: true, user: created, persisted: true });
+        setSessionCookie(response, {
+          id: created.id,
+          username: created.username,
+          role: created.role as 'user' | 'admin',
+        });
+        return response;
+      }
+    } catch (err) {
+      console.warn('[POST /api/auth/register] Supabase offline/error:', err);
     }
-
-    await query(
-      `INSERT INTO users (username, email, password, avatar_url, role, status)
-       VALUES (?, ?, ?, ?, 'user', 'active')`,
-      [
-        username.trim(),
-        email.trim(),
-        hashPassword(password || ''),
-        '',
-      ]
-    );
-
-    const [created] = await query<DbUser[]>(
-      `SELECT id, username, email, avatar_url, role, status, created_at
-       FROM users WHERE LOWER(username) = ? LIMIT 1`,
-      [username.trim().toLowerCase()]
-    );
-
-    const response = NextResponse.json({ success: true, user: created, persisted: true });
-    setSessionCookie(response, { id: created.id, username: created.username, role: created.role });
-    return response;
-  } catch (_dbErr) {
-    console.warn('[POST /api/auth/register] MySQL offline, membuat akun lokal');
   }
 
+  // Fallback lokal jika database belum aktif
   const localUser: DbUser = {
     id: `local-${Date.now()}`,
-    username: username.trim(),
-    email: email.trim(),
+    username: cleanUsername,
+    email: cleanEmail,
     avatar_url: '',
     role: 'user',
     status: 'active',

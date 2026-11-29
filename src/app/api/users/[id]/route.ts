@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminGuard, getSessionUser } from '@/lib/auth/session';
+import { supabaseAdmin, isSupabaseAdminConfigured } from '@/lib/supabase/admin';
 
 interface Context {
   params: Promise<{ id: string }>;
@@ -16,12 +17,8 @@ interface DbUser {
 }
 
 /**
- * PATCH /api/users/[id]  → update role (admin)
- * DELETE /api/users/[id] → hapus user (admin)
- *
- * Falls back gracefully when MySQL is unavailable.
- * StoreContext already performs the state update locally before calling
- * this endpoint, so a silent 200 on DB failure is correct.
+ * PATCH /api/users/[id]  → update role via Supabase (admin)
+ * DELETE /api/users/[id] → hapus user via Supabase (admin)
  */
 
 export async function PATCH(request: NextRequest, context: Context) {
@@ -29,23 +26,30 @@ export async function PATCH(request: NextRequest, context: Context) {
   if (denied) return denied;
 
   const { id } = await context.params;
-  const { role } = await request.json() as { role: 'user' | 'admin' };
+  const { role } = (await request.json()) as { role: 'user' | 'admin' };
 
   if (!['user', 'admin'].includes(role)) {
     return NextResponse.json({ success: false, error: 'Role tidak valid.' }, { status: 400 });
   }
 
-  try {
-    const { query } = await import('@/lib/db/mysql');
-    await query(`UPDATE users SET role = ? WHERE id = ?`, [role, id]);
-    const [updated] = await query<DbUser[]>(
-      `SELECT id, username, email, avatar_url, role, status, created_at FROM users WHERE id = ? LIMIT 1`,
-      [id]
-    );
-    return NextResponse.json({ success: true, user: updated });
-  } catch (_err) {
-    return NextResponse.json({ success: true });
+  if (isSupabaseAdminConfigured()) {
+    try {
+      const { data: updated, error } = await supabaseAdmin
+        .from('users')
+        .update({ role })
+        .eq('id', id)
+        .select('id, username, email, avatar_url, role, status, created_at')
+        .single();
+
+      if (!error && updated) {
+        return NextResponse.json({ success: true, user: updated as DbUser });
+      }
+    } catch (_err) {
+      // Abaikan jika offline fallback
+    }
   }
+
+  return NextResponse.json({ success: true });
 }
 
 export async function DELETE(request: NextRequest, context: Context) {
@@ -60,11 +64,13 @@ export async function DELETE(request: NextRequest, context: Context) {
     );
   }
 
-  try {
-    const { query } = await import('@/lib/db/mysql');
-    await query(`DELETE FROM users WHERE id = ?`, [id]);
-    return NextResponse.json({ success: true });
-  } catch (_err) {
-    return NextResponse.json({ success: true });
+  if (isSupabaseAdminConfigured()) {
+    try {
+      await supabaseAdmin.from('users').delete().eq('id', id);
+    } catch (_err) {
+      // Abaikan jika offline
+    }
   }
+
+  return NextResponse.json({ success: true });
 }

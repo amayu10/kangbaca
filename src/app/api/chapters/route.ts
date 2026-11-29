@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     await saveChapter({ ...chapter, pages: Array.isArray(chapter.pages) ? chapter.pages : [] });
     return NextResponse.json({ success: true, persisted: true });
   } catch (err) {
-    console.warn('[POST /api/chapters] MySQL offline, chapter hanya tersimpan lokal:', err);
+    console.warn('[POST /api/chapters] Database offline, chapter hanya tersimpan lokal:', err);
     return NextResponse.json({ success: true, persisted: false });
   }
 }

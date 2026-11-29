@@ -197,7 +197,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         try { setReaderSettings(JSON.parse(storedSettings)); } catch {}
       }
 
-      // Sync comics & chapters from MySQL database
+      // Sync comics & chapters from database (Supabase)
       fetch('/api/comics')
         .then((res) => res.json())
         .then((data) => {
@@ -712,7 +712,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       };
 
       if (!data.success) {
-        // MySQL offline: fall back to accounts registered on this device
+        // Database offline: fall back to accounts registered on this device
         if (data.code === 'USER_NOT_FOUND' && data.offline) {
           const localFound = users.find(
             (u) => u.username.toLowerCase() === clean || u.email?.toLowerCase() === clean
@@ -838,7 +838,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (currentUser?.id === userId) {
       setCurrentUser((prev) => (prev ? { ...prev, role: newRole } : null));
     }
-    // Sync ke MySQL
+    // Sync ke Supabase (Database)
     fetch(`/api/users/${userId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -851,7 +851,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (currentUser?.id === userId) {
       setCurrentUser(null);
     }
-    // Sync ke MySQL
+    // Sync ke Supabase (Database)
     fetch(`/api/users/${userId}`, { method: 'DELETE' })
       .catch((err) => console.error('[deleteUser]', err));
   };

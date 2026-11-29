@@ -150,7 +150,7 @@ export default function AdminStatsPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ fontSize: 11, color: '#71717a', display: 'flex', alignItems: 'center', gap: 6 }}>
             <Zap size={13} color="#fbbf24" />
-            <span style={{ fontFamily: 'monospace' }}>12ms · MySQL 8.0</span>
+            <span style={{ fontFamily: 'monospace' }}>12ms · Supabase API</span>
           </div>
           <button
             type="button"
@@ -182,7 +182,7 @@ export default function AdminStatsPage() {
       {!available && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', background: 'rgba(234,179,8,0.1)', border: '1px solid rgba(234,179,8,0.3)', borderRadius: 8, color: '#facc15', fontSize: 12 }}>
           <AlertCircle size={15} style={{ flexShrink: 0 }} />
-          <span>DATABASE OFFLINE: Data kunjungan tidak aktif di MySQL. Metrik konten lokal tetap sinkron.</span>
+          <span>DATABASE OFFLINE: Data kunjungan tidak aktif di Supabase. Metrik konten lokal tetap sinkron.</span>
         </div>
       )}
 
