@@ -13,6 +13,14 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "**.unsplash.com",
       },
+      {
+        protocol: "https",
+        hostname: "**.r2.dev",
+      },
+      {
+        protocol: "https",
+        hostname: "**.r2.cloudflarestorage.com",
+      },
       // Tambahkan hostname CDN gambar komik Anda di sini, contoh:
       // { protocol: "https", hostname: "cdn.kangbaca.com" },
     ],
