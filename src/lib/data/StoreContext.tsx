@@ -384,7 +384,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const addComic = (comicData: Omit<Comic, 'id' | 'views_count' | 'created_at' | 'updated_at'>) => {
     const newComic: Comic = {
       ...comicData,
-      id: `comic-${Date.now()}`,
+      id: crypto.randomUUID(),
       views_count: 0,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -454,7 +454,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     );
     const newChapter: Chapter = {
       ...chapterData,
-      id: existing?.id ?? `ch-${chapterData.comic_id}-${chapterData.chapter_number}-${Date.now()}`,
+      id: existing?.id ?? crypto.randomUUID(),
       created_at: existing?.created_at ?? new Date().toISOString(),
     };
 
