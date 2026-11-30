@@ -64,7 +64,11 @@ export async function POST(request: NextRequest) {
         .limit(1);
 
       if (dbErr) {
-        console.warn('[/api/auth/login] Supabase error:', dbErr.message);
+        console.error('[/api/auth/login] Supabase query error:', JSON.stringify(dbErr));
+        return NextResponse.json(
+          { success: false, error: `Database error: ${dbErr.message}`, code: dbErr.code },
+          { status: 503 }
+        );
       } else if (rows && rows.length > 0) {
         const found = rows[0];
 
