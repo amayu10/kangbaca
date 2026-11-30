@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { Comic, Chapter, Comment, Bookmark, ReadingHistory, Profile, ReaderMode, ReaderFit, ReaderDirection, UserRole } from '@/types/comic';
-import { INITIAL_COMICS, INITIAL_CHAPTERS, INITIAL_COMMENTS, INITIAL_USERS } from './initialData';
+import { INITIAL_COMMENTS, INITIAL_USERS } from './initialData';
 import { apiSync } from '@/lib/api/client';
 
 
@@ -126,16 +126,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       let restoredComics: Comic[] | null = null;
       const storedComics = localStorage.getItem(STORAGE_KEYS.COMICS);
       if (storedComics !== null) {
-        // Data komik sudah ada di browser ini (termasuk jika user sengaja menghapus semua komik hingga [])
+        // Data komik sudah ada di browser ini
         try {
           const parsed = JSON.parse(storedComics);
           if (Array.isArray(parsed)) {
-            restoredComics = parsed.filter((c: Comic) => !deletedComicIds.has(c.id));
+            // Filter komik dummy lama (id berawalan 'cm-') agar tidak muncul lagi
+            restoredComics = parsed.filter((c: Comic) => !deletedComicIds.has(c.id) && !c.id.startsWith('cm-'));
           }
         } catch {}
       } else {
-        // Pengguna baru pertama kali membuka situs
-        restoredComics = INITIAL_COMICS.filter((c) => !deletedComicIds.has(c.id));
+        // Pengguna baru: mulai dari data kosong, Supabase yang akan mengisi
+        restoredComics = [];
       }
 
       let restoredChapters: Chapter[] | null = null;
@@ -144,11 +145,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         try {
           const parsed = JSON.parse(storedChapters);
           if (Array.isArray(parsed)) {
-            restoredChapters = parsed.filter((ch: Chapter) => !deletedComicIds.has(ch.comic_id));
+            // Filter chapter dummy lama (comic_id berawalan 'cm-')
+            restoredChapters = parsed.filter((ch: Chapter) => !deletedComicIds.has(ch.comic_id) && !ch.comic_id.startsWith('cm-'));
           }
         } catch {}
       } else {
-        restoredChapters = INITIAL_CHAPTERS.filter((ch) => !deletedComicIds.has(ch.comic_id));
+        restoredChapters = [];
       }
 
       if (restoredComics !== null) setComics(restoredComics);
@@ -878,8 +880,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const resetToDefaultData = () => {
-    setComics(INITIAL_COMICS);
-    setChapters(INITIAL_CHAPTERS);
+    setComics([]);
+    setChapters([]);
     setComments(INITIAL_COMMENTS);
     setBookmarks([]);
     setReadingHistory([]);
