@@ -820,7 +820,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       console.error('[addAdminUser]', err);
       // Offline fallback: create admin user locally (password tidak disimpan di state)
       const localAdmin: Profile = {
-        id: `local-admin-${Date.now()}`,
+        id: crypto.randomUUID(),
         username: data.username.trim(),
         email: data.email.trim(),
         avatar_url: '',
