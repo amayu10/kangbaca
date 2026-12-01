@@ -36,6 +36,7 @@ export default function Navbar() {
   const desktopSearchRef = useRef<HTMLDivElement>(null);
   const mobileSearchRef = useRef<HTMLDivElement>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
 
   const filteredComics = searchQuery.trim()
     ? comics
@@ -47,18 +48,34 @@ export default function Navbar() {
         .slice(0, 6)
     : [];
 
-  // Close desktop search on outside click
+  // Close desktop search and profile menu on outside click or Escape
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
+    const handlePointerDown = (e: MouseEvent) => {
       if (
         desktopSearchRef.current &&
         !desktopSearchRef.current.contains(e.target as Node)
       ) {
         setShowSearchResults(false);
       }
+      if (
+        profileMenuRef.current &&
+        !profileMenuRef.current.contains(e.target as Node)
+      ) {
+        setShowProfileMenu(false);
+      }
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowSearchResults(false);
+        setShowProfileMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   // Auto focus mobile input when opened
@@ -107,7 +124,7 @@ export default function Navbar() {
         style={{
           position: 'sticky',
           top: 0,
-          zIndex: 50,
+          zIndex: 95,
           background: 'rgba(10, 10, 10, 0.96)',
           borderBottom: '1px solid #1f1f1f',
           backdropFilter: 'blur(14px)',
@@ -146,31 +163,44 @@ export default function Navbar() {
                   key={l.href}
                   href={l.href}
                   style={{
-                    padding: '6px 12px',
-                    borderRadius: 6,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '6px 11px',
+                    borderRadius: 8,
                     fontSize: 13,
                     fontWeight: 600,
                     color: active ? '#ffffff' : '#888888',
-                    background: active ? '#1f1f1f' : 'transparent',
+                    background: active ? '#18181b' : 'transparent',
+                    border: active ? '1px solid #2b2b2b' : '1px solid transparent',
                     textDecoration: 'none',
                     whiteSpace: 'nowrap',
                     transition: 'all 0.15s',
                   }}
                 >
-                  {l.label}
+                  <span>{l.label}</span>
                   {l.count ? (
                     <span
                       style={{
-                        marginLeft: 5,
-                        fontSize: 9,
-                        background: '#ffffff',
-                        color: '#000000',
-                        borderRadius: 8,
-                        padding: '1px 5px',
-                        fontWeight: 800,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        minWidth: 18,
+                        height: 18,
+                        padding: '0 5px',
+                        borderRadius: 999,
+                        fontSize: 10,
+                        fontWeight: 700,
+                        lineHeight: 1,
+                        fontVariantNumeric: 'tabular-nums',
+                        background: active
+                          ? 'rgba(251, 191, 36, 0.18)'
+                          : 'rgba(251, 191, 36, 0.12)',
+                        color: '#fbbf24',
+                        border: '1px solid rgba(251, 191, 36, 0.32)',
                       }}
                     >
-                      {l.count}
+                      {l.count > 99 ? '99+' : l.count}
                     </span>
                   ) : null}
                 </Link>
@@ -381,7 +411,7 @@ export default function Navbar() {
 
             {/* Profile or Login (ICON ONLY, NO WHITE BACKGROUND!) */}
             {currentUser ? (
-              <div style={{ position: 'relative' }}>
+              <div ref={profileMenuRef} style={{ position: 'relative' }}>
                 <button
                   type="button"
                   onClick={() => setShowProfileMenu((v) => !v)}
@@ -805,22 +835,25 @@ export default function Navbar() {
                 <span
                   style={{
                     position: 'absolute',
-                    top: 6,
-                    right: 6,
-                    minWidth: 14,
-                    height: 14,
-                    borderRadius: 7,
-                    background: '#ffffff',
-                    color: '#000000',
-                    fontSize: 8,
-                    fontWeight: 900,
+                    top: 3,
+                    right: 3,
+                    minWidth: 15,
+                    height: 15,
+                    borderRadius: 999,
+                    background: '#fbbf24',
+                    color: '#09090b',
+                    border: '1.5px solid #0a0a0a',
+                    fontSize: 9,
+                    fontWeight: 800,
+                    lineHeight: 1,
+                    fontVariantNumeric: 'tabular-nums',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     padding: '0 3px',
                   }}
                 >
-                  {item.badge}
+                  {item.badge > 99 ? '99+' : item.badge}
                 </span>
               ) : null}
             </Link>

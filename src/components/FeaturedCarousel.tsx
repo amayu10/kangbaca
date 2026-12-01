@@ -54,6 +54,8 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
     <div
       style={{
         position: 'relative',
+        isolation: 'isolate',
+        zIndex: 1,
         borderRadius: 14,
         overflow: 'hidden',
         border: '1px solid #222',
@@ -123,7 +125,7 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
             left: 16,
             top: '50%',
             transform: prevHover ? 'translateY(-50%) scale(1.1)' : 'translateY(-50%) scale(1)',
-            zIndex: 80,
+            zIndex: 3,
             width: 44,
             height: 44,
             borderRadius: '50%',
@@ -155,7 +157,7 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
             right: 16,
             top: '50%',
             transform: nextHover ? 'translateY(-50%) scale(1.1)' : 'translateY(-50%) scale(1)',
-            zIndex: 80,
+            zIndex: 3,
             width: 44,
             height: 44,
             borderRadius: '50%',
@@ -183,7 +185,7 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
             alignItems: 'flex-end',
             padding: '40px 72px',
             gap: 28,
-            zIndex: 20,
+            zIndex: 2,
             pointerEvents: 'none',
           }}
           className="carousel-content-wrap"
@@ -427,7 +429,7 @@ export default function FeaturedCarousel({ comics }: FeaturedCarouselProps) {
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            zIndex: 85,
+            zIndex: 4,
             padding: '4px 8px',
             background: 'rgba(0,0,0,0.6)',
             borderRadius: 20,
