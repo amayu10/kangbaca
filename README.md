@@ -28,8 +28,7 @@ Mengutamakan kenyamanan membaca maksimal melalui **Clean & Minimalist Dark UI** 
 
 ### 4. Admin CMS & Content Operations
 * **Comic Management (CRUD):** Tambah, ubah, dan hapus komik beserta metadata lengkap.
-* **Bulk Zip Chapter Uploader (Auto-WebP Converter):** Unggah file `.zip` berisi puluhan gambar chapter. Sistem otomatis mengekstrak berkas menggunakan `jszip`, mengurutkan nama file secara alami (`01.png`, `02.png`, `10.png`), mengonversi ke format WebP (~80% kualitas), dan mempublikasikan chapter.
-* **Chapter Manager & Re-order:** Kelola urutan halaman atau hapus halaman yang salah.
+* **Chapter Manager & Multi-Image Uploader:** Unggah puluhan gambar chapter sekaligus (drag & drop atau pilih banyak file), otomatis diurutkan secara alami (`01.png`, `02.png`, `10.png`), dikonversi ke WebP, atau tempel daftar URL eksternal.
 * **Moderasi Komentar:** Panel admin untuk menghapus komentar spam/kasar.
 
 ---
@@ -39,7 +38,7 @@ Mengutamakan kenyamanan membaca maksimal melalui **Clean & Minimalist Dark UI** 
 * **Framework:** Next.js (App Router, Turbopack, React 19, TypeScript)
 * **Styling & Theme:** Tailwind CSS & Clean Dark CSS Theme (`#000000`, `#0e0e0e`, `#141414`, `#1f1f1f`, `#3B82F6`)
 * **Icons:** `lucide-react`
-* **Arsip & Konverter:** `jszip` + HTML5 Canvas WebP Compression
+* **Konverter Gambar:** HTML5 Canvas WebP Compression
 * **Database:** MySQL 8.x via `mysql2` (Laragon) + fallback otomatis LocalStorage (aplikasi tetap berfungsi penuh tanpa database)
 * **Auth:** Password hashing `scrypt` + cookie sesi httpOnly bertanda tangan HMAC-SHA256
 * **Upload:** Penyimpanan gambar chapter di `public/uploads/` melalui Route Handler multipart
@@ -52,9 +51,8 @@ Mengutamakan kenyamanan membaca maksimal melalui **Clean & Minimalist Dark UI** 
 KangBaca/
 ├── src/
 │   ├── app/
-│   │   ├── admin/               # Panel Admin CMS & Bulk Zip Uploader
-│   │   │   ├── page.tsx
-│   │   │   └── upload-zip/page.tsx
+│   │   ├── admin/               # Panel Admin CMS
+│   │   │   └── page.tsx
 │   │   ├── comics/              # Katalog & Filter Multi-Kategori
 │   │   │   ├── page.tsx
 │   │   │   └── [slug]/
@@ -73,7 +71,6 @@ KangBaca/
 │   │   └── page.tsx             # Homepage Feed
 │   ├── components/
 │   │   ├── admin/
-│   │   │   ├── BulkZipUploader.tsx
 │   │   │   └── ComicChaptersManager.tsx
 │   │   ├── comments/
 │   │   │   └── CommentSection.tsx

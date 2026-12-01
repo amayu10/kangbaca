@@ -9,7 +9,6 @@ import { formatNumber, formatShortDate } from '@/lib/utils/format';
 import {
   Plus,
   BookOpen,
-  FileArchive,
   Layers,
   Trash2,
   TrendingUp,
@@ -95,11 +94,11 @@ export default function AdminOverviewPage() {
             <span>Tambah Komik</span>
           </button>
           <Link
-            href="/admin/upload-zip"
+            href="/admin/chapters"
             style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', background: '#141414', border: '1px solid #282828', borderRadius: 8, color: '#ddd', fontSize: 12, fontWeight: 600, textDecoration: 'none' }}
           >
-            <FileArchive size={14} />
-            <span>Unggah ZIP</span>
+            <Layers size={14} />
+            <span>Kelola Chapter</span>
           </Link>
         </div>
       </div>

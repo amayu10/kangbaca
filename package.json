@@ -13,7 +13,6 @@
     "@supabase/supabase-js": "^2.119.2",
     "emoji-picker-react": "^5.1.4",
     "gif-picker-react": "^2.0.0",
-    "jszip": "^3.10.2",
     "lucide-react": "^1.72.0",
     "next": "16.5.0-canary.48",
     "react": "19.3.1",
@@ -21,7 +20,6 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/jszip": "^3.4.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

@@ -18,7 +18,6 @@ import {
   ArrowUp,
   ArrowDown,
   Eye,
-  FileArchive,
   AlertCircle,
   FileText
 } from 'lucide-react';
@@ -29,14 +28,12 @@ interface ComicChaptersManagerProps {
   comic: Comic;
   onBack?: () => void;
   onEditComic?: (comic: Comic) => void;
-  onOpenZipUploader?: (comicId: string) => void;
 }
 
 export default function ComicChaptersManager({
   comic,
   onBack,
   onEditComic,
-  onOpenZipUploader,
 }: ComicChaptersManagerProps) {
   const { chapters, addChapter, updateChapter, deleteChapter } = useStore();
 
@@ -52,10 +49,12 @@ export default function ComicChaptersManager({
   const [formChapterTitle, setFormChapterTitle] = useState('');
   const [formPages, setFormPages] = useState<string[]>([]);
   const [bulkUrlInput, setBulkUrlInput] = useState('');
-  const [inputMode, setInputMode] = useState<'bulk-url' | 'upload'>('bulk-url');
+  const [inputMode, setInputMode] = useState<'upload' | 'bulk-url'>('upload');
   const [formError, setFormError] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [isUploadingPages, setIsUploadingPages] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
 
   // Delete confirmation state
   const [chapterToDelete, setChapterToDelete] = useState<Chapter | null>(null);
@@ -113,47 +112,110 @@ export default function ComicChaptersManager({
     }
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+  /** Konversi JPG/PNG ke WebP di browser sebelum upload agar lebih cepat & hemat storage. */
+  const convertImageToWebP = (file: File): Promise<Blob> => {
+    if (file.type === 'image/webp') return Promise.resolve(file);
+    return new Promise((resolve) => {
+      const img = new Image();
+      const objectUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+        ctx.drawImage(img, 0, 0);
+        canvas.toBlob(
+          (webp) => resolve(webp || file),
+          'image/webp',
+          0.85
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      };
+      img.src = objectUrl;
+    });
+  };
 
-    // Natural sort filenames
-    const sortedFiles = Array.from(files).sort((a, b) =>
+  const processSelectedFiles = async (fileList: FileList | File[]) => {
+    const validFiles = Array.from(fileList).filter((f) =>
+      ['image/png', 'image/jpeg', 'image/webp'].includes(f.type) ||
+      /\.(png|jpe?g|webp)$/i.test(f.name)
+    );
+    if (validFiles.length === 0) {
+      setFormError('Pilih file gambar dengan format .jpg, .png, atau .webp.');
+      return;
+    }
+
+    // Natural sort filenames (01, 02, ..., 10)
+    const sortedFiles = validFiles.sort((a, b) =>
       a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
     );
 
     setIsUploadingPages(true);
+    setUploadProgress({ done: 0, total: sortedFiles.length });
     setFormError(null);
-    const uploaded: string[] = [];
-    const chapterNumber = Number(formChapterNumber) || 0;
 
-    for (let i = 0; i < sortedFiles.length; i++) {
-      const file = sortedFiles[i];
-      try {
-        uploaded.push(
-          await uploadChapterImage(file, comic.id, chapterNumber, formPages.length + i + 1)
-        );
-      } catch {
-        // Fallback so chapters can still be managed while the server is unreachable.
-        uploaded.push(await readFileAsDataUrl(file));
-      }
+    const chapterNumber = Number(formChapterNumber) || 0;
+    const baseIndex = formPages.length;
+    const results: (string | null)[] = new Array(sortedFiles.length).fill(null);
+    const failedNames: string[] = [];
+    let completed = 0;
+
+    // Upload paralel per batch 4 file untuk efisiensi tanpa membebani browser/server
+    const CONCURRENCY = 4;
+    for (let start = 0; start < sortedFiles.length; start += CONCURRENCY) {
+      const batch = sortedFiles.slice(start, start + CONCURRENCY);
+      await Promise.all(
+        batch.map(async (file, offset) => {
+          const idx = start + offset;
+          try {
+            const optimizedBlob = await convertImageToWebP(file);
+            results[idx] = await uploadChapterImage(
+              optimizedBlob,
+              comic.id,
+              chapterNumber,
+              baseIndex + idx + 1
+            );
+          } catch {
+            failedNames.push(file.name);
+          } finally {
+            completed += 1;
+            setUploadProgress({ done: completed, total: sortedFiles.length });
+          }
+        })
+      );
     }
 
-    setFormPages((prev) => [...prev, ...uploaded]);
+    const uploadedUrls = results.filter((url): url is string => Boolean(url));
+    if (uploadedUrls.length > 0) {
+      setFormPages((prev) => [...prev, ...uploadedUrls]);
+    }
+    if (failedNames.length > 0) {
+      setFormError(
+        `${failedNames.length} gambar gagal diunggah (${failedNames.slice(0, 3).join(', ')}${failedNames.length > 3 ? ', ...' : ''}). Periksa ukuran (maks 20 MB) atau koneksi R2/server.`
+      );
+    }
+
     setIsUploadingPages(false);
+    setUploadProgress(null);
 
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
   };
 
-  const readFileAsDataUrl = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (event) => resolve(event.target?.result as string);
-      reader.onerror = () => reject(new Error('Gagal membaca berkas gambar.'));
-      reader.readAsDataURL(file);
-    });
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      await processSelectedFiles(e.target.files);
+    }
+  };
 
   const movePage = (index: number, direction: 'up' | 'down') => {
     setFormPages((prev) => {
@@ -285,29 +347,6 @@ export default function ComicChaptersManager({
             <ExternalLink size={13} />
             <span>Lihat Halaman Publik</span>
           </Link>
-
-          {onOpenZipUploader && (
-            <button
-              type="button"
-              onClick={() => onOpenZipUploader(comic.id)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '7px 14px',
-                background: '#141414',
-                border: '1px solid #282828',
-                borderRadius: 8,
-                color: '#ddd',
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <FileArchive size={13} />
-              <span>Unggah ZIP (Bulk)</span>
-            </button>
-          )}
 
           {onEditComic && (
             <button
@@ -502,28 +541,6 @@ export default function ComicChaptersManager({
                 <Plus size={14} />
                 <span>Tambah Chapter</span>
               </button>
-              {onOpenZipUploader && (
-                <button
-                  type="button"
-                  onClick={() => onOpenZipUploader(comic.id)}
-                  style={{
-                    padding: '8px 16px',
-                    background: '#141414',
-                    color: '#fff',
-                    border: '1px solid #333',
-                    borderRadius: 8,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  <FileArchive size={14} />
-                  <span>Unggah Arsip ZIP</span>
-                </button>
-              )}
             </div>
           </div>
         ) : filteredChapters.length === 0 ? (
@@ -832,6 +849,26 @@ export default function ComicChaptersManager({
                   <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
                     <button
                       type="button"
+                      onClick={() => setInputMode('upload')}
+                      style={{
+                        padding: '6px 14px',
+                        borderRadius: 6,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        background: inputMode === 'upload' ? '#222' : '#111',
+                        border: `1px solid ${inputMode === 'upload' ? '#444' : '#222'}`,
+                        color: inputMode === 'upload' ? '#fff' : '#777',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <UploadCloud size={13} />
+                      <span>Unggah Gambar Langsung</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setInputMode('bulk-url')}
                       style={{
                         padding: '6px 14px',
@@ -849,26 +886,6 @@ export default function ComicChaptersManager({
                     >
                       <FileText size={13} />
                       <span>Input URL Baris-demi-Baris</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setInputMode('upload')}
-                      style={{
-                        padding: '6px 14px',
-                        borderRadius: 6,
-                        fontSize: 12,
-                        fontWeight: 600,
-                        background: inputMode === 'upload' ? '#222' : '#111',
-                        border: `1px solid ${inputMode === 'upload' ? '#444' : '#222'}`,
-                        color: inputMode === 'upload' ? '#fff' : '#777',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                      }}
-                    >
-                      <UploadCloud size={13} />
-                      <span>Unggah Gambar Lokal</span>
                     </button>
                   </div>
 
@@ -907,18 +924,36 @@ export default function ComicChaptersManager({
                     </div>
                   )}
 
-                  {/* Mode 2: File Upload */}
+                  {/* Mode 2: File Upload (Drag & Drop + Auto-WebP + Batch Upload) */}
                   {inputMode === 'upload' && (
                     <div
                       style={{
-                        background: '#121212',
-                        border: '2px dashed #2a2a2a',
+                        background: isDraggingFiles ? '#18181b' : '#121212',
+                        border: `2px dashed ${isDraggingFiles ? '#fbbf24' : '#2a2a2a'}`,
                         borderRadius: 8,
                         padding: 24,
                         textAlign: 'center',
-                        cursor: 'pointer',
+                        cursor: isUploadingPages ? 'wait' : 'pointer',
+                        transition: 'border-color 0.15s, background 0.15s',
                       }}
-                      onClick={() => fileInputRef.current?.click()}
+                      onClick={() => {
+                        if (!isUploadingPages) fileInputRef.current?.click();
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (!isUploadingPages) setIsDraggingFiles(true);
+                      }}
+                      onDragLeave={(e) => {
+                        e.preventDefault();
+                        setIsDraggingFiles(false);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setIsDraggingFiles(false);
+                        if (!isUploadingPages && e.dataTransfer.files?.length) {
+                          void processSelectedFiles(e.dataTransfer.files);
+                        }
+                      }}
                     >
                       <input
                         ref={fileInputRef}
@@ -928,14 +963,14 @@ export default function ComicChaptersManager({
                         onChange={handleFileUpload}
                         style={{ display: 'none' }}
                       />
-                      <UploadCloud size={24} color="#666" style={{ marginBottom: 6 }} />
+                      <UploadCloud size={24} color={isDraggingFiles ? '#fbbf24' : '#666'} style={{ marginBottom: 6 }} />
                       <div style={{ fontSize: 13, fontWeight: 700, color: '#ddd' }}>
-                        {isUploadingPages
-                          ? 'Mengunggah gambar ke server…'
-                          : 'Klik untuk memilih berkas gambar (.jpg, .png, .webp)'}
+                        {isUploadingPages && uploadProgress
+                          ? `Mengonversi ke WebP & mengunggah (${uploadProgress.done}/${uploadProgress.total} halaman)...`
+                          : 'Tarik & lepas semua gambar ke sini, atau klik untuk memilih (.jpg, .png, .webp)'}
                       </div>
                       <p style={{ fontSize: 11, color: '#666', margin: '4px 0 0' }}>
-                        Dapat memilih puluhan gambar sekaligus. Urutan otomatis mengikuti nama berkas secara alami.
+                        Pilih semua halaman sekaligus (Ctrl+A). Otomatis diurutkan sesuai nama file & dikonversi ke WebP.
                       </p>
                     </div>
                   )}

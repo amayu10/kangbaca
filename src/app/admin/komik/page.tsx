@@ -70,9 +70,6 @@ export default function AdminComicsPage() {
           comic={detailedComic}
           onBack={() => setDetailComicId(null)}
           onEditComic={(c) => setEditingComic(c)}
-          onOpenZipUploader={(comicId) => {
-            window.location.href = `/admin/upload-zip?comic=${encodeURIComponent(comicId)}`;
-          }}
         />
         {showComicModal || editingComic ? (
           <ComicFormModal
